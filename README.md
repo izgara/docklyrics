@@ -1,5 +1,7 @@
 # DockLyrics
 
+![DockLyrics showing synced lyrics in the rustyfiles Dock, in its Clean, Glass, Solid, Accent and Blur looks](assets/showcase.gif)
+
 The line being sung, in the empty part of [rustyfiles](https://github.com/gelenmedya/rustyfiles)' Dock, between the apps and the
 tray. For Spotify, TIDAL and Apple Music on Windows.
 
