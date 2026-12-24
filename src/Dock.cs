@@ -80,13 +80,25 @@ namespace DockLyrics
                 islands.Add(r);
                 return true;
             }, IntPtr.Zero);
+            return Gap(islands, monitor, out gap) && !FullScreenInFront(monitor);
+        }
+
+        /// The gap among these strips of rustyfiles on one monitor. Only the strips that stand on the Dock's line count: HyperIsland
+        /// at the top of the screen, a preview card or a menu above the Dock are strips of rustyfiles too, and are not islands.
+        public static bool Gap(List<RECT> strips, RECT monitor, out RECT gap)
+        {
+            gap = default(RECT);
+            int half = (monitor.T + monitor.B) / 2, floor = int.MinValue;
+            foreach (var r in strips) if (r.T >= half && r.B > floor) floor = r.B;
+            var islands = strips.FindAll(r => r.T >= half && r.B >= floor - 28);
             if (islands.Count < 2) return false;
             islands.Sort((a, b) => a.L.CompareTo(b.L));
             var mid = islands[islands.Count - 2]; var right = islands[islands.Count - 1];
+            // The right island must reach the screen's right fifth: otherwise this is not the Dock's usual row (a card left open, say).
+            if (right.R < monitor.L + (monitor.R - monitor.L) * 4 / 5) return false;
             const int pad = 18;
             gap = new RECT { L = mid.R + pad, R = right.L - pad, T = right.T, B = right.B };
-            if (gap.W < 160) return false;
-            return !FullScreenInFront(monitor);
+            return gap.W >= 160;
         }
 
         /// A program fills the whole monitor (a game, a film): nothing of ours may lie over it.

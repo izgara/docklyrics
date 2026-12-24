@@ -10,7 +10,7 @@
     <ApplicationIcon>docklyrics.ico</ApplicationIcon>
     <AssemblyName>docklyrics</AssemblyName>
     <RootNamespace>DockLyrics</RootNamespace>
-    <Version>0.2.0</Version>
+    <Version>0.2.1</Version>
     <Product>DockLyrics</Product>
     <Description>Synced lyrics in rustyfiles' Dock</Description>
     <Copyright>MIT-0 licence</Copyright>

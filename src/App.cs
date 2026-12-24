@@ -68,9 +68,17 @@ namespace DockLyrics
             }
             if (args.Contains("--uninstall")) { SetAutostart(false); Signal("Quit"); return 0; }
             if (args.Contains("--quit")) { Signal("Quit"); return 0; }
+            var test = Array.IndexOf(args, "--gap-test");
+            if (test >= 0) return GapTest(args[test + 1], args[test + 2]);
             bool mine;
             using (var one = new Mutex(true, "DockLyrics.Single", out mine))
             {
+                // A copy from another folder is running (the version before an update, which rustyfiles then removes): this one takes over.
+                if (!mine && OtherCopyRuns())
+                {
+                    Signal("Quit");
+                    try { mine = one.WaitOne(6000); } catch (AbandonedMutexException) { mine = true; }
+                }
                 if (!mine) { if (!args.Contains("--background")) Signal("Open"); return 0; }
                 using (var quit = new EventWaitHandle(false, EventResetMode.AutoReset, "DockLyrics.Quit"))
                 using (var open = new EventWaitHandle(false, EventResetMode.AutoReset, "DockLyrics.Open"))
@@ -79,9 +87,39 @@ namespace DockLyrics
             return 0;
         }
 
+        static bool OtherCopyRuns()
+        {
+            try
+            {
+                var me = System.Diagnostics.Process.GetCurrentProcess();
+                foreach (var p in System.Diagnostics.Process.GetProcessesByName(me.ProcessName))
+                    if (p.Id != me.Id && !string.Equals(p.MainModule.FileName, ExePath, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            catch { }
+            return false;
+        }
+
+        /// For tests: --gap-test "l,t,r,b" "l,t,r,b;l,t,r,b;..." (the monitor, then rustyfiles' strips) writes the gap found.
+        static int GapTest(string monitor, string strips)
+        {
+            Func<string, Dock.RECT> rect = t => { var n = t.Split(',').Select(int.Parse).ToArray(); return new Dock.RECT { L = n[0], T = n[1], R = n[2], B = n[3] }; };
+            Dock.RECT gap;
+            var found = Dock.Gap(strips.Split(';').Select(rect).ToList(), rect(monitor), out gap);
+            Console.Out.WriteLine(found ? gap.L + "," + gap.T + "," + gap.R + "," + gap.B : "none");
+            Console.Out.Flush();
+            return 0;
+        }
+
         static void Run(string[] args, EventWaitHandle quit, EventWaitHandle open)
         {
             Log("started " + Version);
+            // Start with Windows is on, but for another folder (an update moved the program): point it here.
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(RunKey))
+                    if (k?.GetValue(RunName) is string was && was.IndexOf(ExePath, StringComparison.OrdinalIgnoreCase) < 0) SetAutostart(true);
+            }
+            catch { }
             var firstRun = !File.Exists(Settings.File);
             Look.Refresh();
             _s = Settings.Load();
