@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- .NET Framework 4.8 on purpose: it is part of every Windows 10 and 11, so the add-on is one small program with nothing to install. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>docklyrics.ico</ApplicationIcon>
+    <AssemblyName>docklyrics</AssemblyName>
+    <RootNamespace>DockLyrics</RootNamespace>
+    <Version>0.2.0</Version>
+    <Product>DockLyrics</Product>
+    <Description>Synced lyrics in rustyfiles' Dock</Description>
+    <Copyright>MIT-0 licence</Copyright>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <DebugType>none</DebugType>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <GenerateSupportedRuntime>true</GenerateSupportedRuntime>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Reference only (Windows.Media.Control); nothing of it is shipped. -->
+    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.19041.1" PrivateAssets="all" />
+    <Reference Include="System.Web.Extensions" />
+    <Reference Include="System.Net.Http" />
+  </ItemGroup>
+</Project>
