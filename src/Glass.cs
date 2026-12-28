@@ -34,6 +34,20 @@ namespace DockLyrics
         IntPtr _hwnd;
         uint _tint; bool _shown; byte _alpha = 255;
 
+        /// Windows' Settings > Personalisation > Colours > Transparency effects.
+        public static bool Available
+        {
+            get
+            {
+                try
+                {
+                    using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
+                        return !(k?.GetValue("EnableTransparency") is int v) || v != 0;
+                }
+                catch { return true; }
+            }
+        }
+
         /// The corner radius Windows gives the blur, in pixels at 100 %.
         public static double Corner => Environment.OSVersion.Version.Build >= 22000 ? 8 : 0;
 

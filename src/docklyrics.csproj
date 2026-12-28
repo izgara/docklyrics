@@ -10,7 +10,7 @@
     <ApplicationIcon>docklyrics.ico</ApplicationIcon>
     <AssemblyName>docklyrics</AssemblyName>
     <RootNamespace>DockLyrics</RootNamespace>
-    <Version>0.2.1</Version>
+    <Version>0.3.0</Version>
     <Product>DockLyrics</Product>
     <Description>Synced lyrics in rustyfiles' Dock</Description>
     <Copyright>MIT-0 licence</Copyright>
@@ -26,5 +26,6 @@
     <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.19041.1" PrivateAssets="all" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Net.Http" />
+    <Reference Include="System.Drawing" />
   </ItemGroup>
 </Project>

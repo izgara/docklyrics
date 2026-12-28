@@ -23,6 +23,9 @@ code loaded into rustyfiles.
 - The strip follows rustyfiles' look (`look.json`): light, dark or black, the accent colour, the interface font and the text
   size. Without rustyfiles' file it follows Windows. The settings window does too, in rustyfiles' language where there is
   one (English and Turkish so far); both can be fixed in the settings (always dark, English or Turkish).
+- Light on memory: the strip and the tray icon are drawn with Windows' own GDI+ (about 20 MB). The settings window is a second
+  process of the same program that runs only while it is open.
+- The **Shadow** switch gives the line a dark outline and a soft shadow, so it stays readable over any wallpaper.
 
 ## Use
 
@@ -35,6 +38,9 @@ Open (or the tray icon) opens them again. Play a song.
 | `--background` | start without a window (what "Start with Windows" uses) |
 | `--quit` | end the running copy |
 | `--uninstall` | remove the start-with-Windows entry and end (rustyfiles runs it before Remove) |
+
+`DOCKLYRICS_DIR=<folder>` (environment) runs a test copy beside the real one, with its own settings, log and names; it never
+touches the start-with-Windows entry.
 
 Settings are in `%APPDATA%\DockLyrics\settings.json`; the lyrics cache, a log and `status.txt` (what it is doing right now) are in
 `%LOCALAPPDATA%\DockLyrics`. It starts with Windows only if you turn that on, and it never updates itself.

@@ -1,4 +1,6 @@
 // DockLyrics: the line being sung, in the empty part of rustyfiles' Dock. One program: the strip, a tray icon and a settings window.
+// The strip and the tray run on Windows' own calls and GDI+ (Win.cs). The settings window is WPF and runs as a second process of the
+// same program (--settings-window), only while it is open: WPF alone would keep ~40 MB in the program all day.
 //
 // Started again while it runs (rustyfiles' Open button, the Start menu) it opens the settings window. Arguments: --settings (open
 // the settings), --background (start without a window, used by the start-with-Windows entry), --quit (end the running copy),
@@ -11,7 +13,6 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Threading;
 using Microsoft.Win32;
 using static DockLyrics.Strings;
 
@@ -19,8 +20,13 @@ namespace DockLyrics
 {
     static class App
     {
-        public static readonly string RoamingDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DockLyrics");
-        public static readonly string LocalDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DockLyrics");
+        /// DOCKLYRICS_DIR (environment): a test copy that runs beside the real one, with its own settings, log and names, and that
+        /// never touches the start-with-Windows entry or the real copy.
+        static readonly string? TestDir = Environment.GetEnvironmentVariable("DOCKLYRICS_DIR");
+        public static bool Testing => !string.IsNullOrEmpty(TestDir);
+        public static readonly string Suffix = Testing ? ".Test" : "";
+        public static readonly string RoamingDir = Testing ? TestDir! : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DockLyrics");
+        public static readonly string LocalDir = Testing ? Path.Combine(TestDir!, "local") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DockLyrics");
         public static readonly string ExePath = Assembly.GetExecutingAssembly().Location;
         public static readonly string Version = Assembly.GetExecutingAssembly().GetName().Version.ToString(3);
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -66,22 +72,23 @@ namespace DockLyrics
                 if (args[i] == "--lang") Look.LangArg = args[i + 1];
                 if (args[i] == "--theme") Look.ThemeArg = args[i + 1];
             }
-            if (args.Contains("--uninstall")) { SetAutostart(false); Signal("Quit"); return 0; }
+            if (args.Contains("--uninstall")) { if (!Testing) SetAutostart(false); Signal("Quit"); return 0; }
             if (args.Contains("--quit")) { Signal("Quit"); return 0; }
+            if (args.Contains("--settings-window")) return SettingsMain.Run();
             var test = Array.IndexOf(args, "--gap-test");
             if (test >= 0) return GapTest(args[test + 1], args[test + 2]);
             bool mine;
-            using (var one = new Mutex(true, "DockLyrics.Single", out mine))
+            using (var one = new Mutex(true, "DockLyrics.Single" + Suffix, out mine))
             {
                 // A copy from another folder is running (the version before an update, which rustyfiles then removes): this one takes over.
-                if (!mine && OtherCopyRuns())
+                if (!mine && !Testing && OtherCopyRuns())
                 {
                     Signal("Quit");
                     try { mine = one.WaitOne(6000); } catch (AbandonedMutexException) { mine = true; }
                 }
                 if (!mine) { if (!args.Contains("--background")) Signal("Open"); return 0; }
-                using (var quit = new EventWaitHandle(false, EventResetMode.AutoReset, "DockLyrics.Quit"))
-                using (var open = new EventWaitHandle(false, EventResetMode.AutoReset, "DockLyrics.Open"))
+                using (var quit = new EventWaitHandle(false, EventResetMode.AutoReset, "DockLyrics.Quit" + Suffix))
+                using (var open = new EventWaitHandle(false, EventResetMode.AutoReset, "DockLyrics.Open" + Suffix))
                     Run(args, quit, open);
             }
             return 0;
@@ -116,6 +123,7 @@ namespace DockLyrics
             // Start with Windows is on, but for another folder (an update moved the program): point it here.
             try
             {
+                if (!Testing)
                 using (var k = Registry.CurrentUser.OpenSubKey(RunKey))
                     if (k?.GetValue(RunName) is string was && was.IndexOf(ExePath, StringComparison.OrdinalIgnoreCase) < 0) SetAutostart(true);
             }
@@ -124,32 +132,30 @@ namespace DockLyrics
             Look.Refresh();
             _s = Settings.Load();
             Strings.Use(_s.Language);
-            var app = new System.Windows.Application { ShutdownMode = System.Windows.ShutdownMode.OnExplicitShutdown };
-            app.DispatcherUnhandledException += (_, e) => { Log("error: " + e.Exception); e.Handled = true; };
-            // One line of text: no graphics-card device, and the memory it brings, is needed.
-            System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
+            Ui.Init();
+            Ui.OnError = e => Log("error: " + e);
             _overlay = new Overlay();
-            _overlay.Show(); _overlay.Hide();   // makes the window handle
             _overlay.Apply(_s);
-            MakeTray(app);
+            MakeTray();
 
+            // The settings window (another process) and hand edits change the file: read it again, once the writing has settled.
             Directory.CreateDirectory(RoamingDir);
-            var watcher = new FileSystemWatcher(RoamingDir, "settings.json") { EnableRaisingEvents = true, NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName };
-            FileSystemEventHandler changed = (_, __) => app.Dispatcher.BeginInvoke(new Action(() =>
+            var reload = new Ui.Later(120, () =>
             {
-                if ((DateTime.UtcNow - Settings.SavedAt).TotalSeconds < 1.5 || SettingsWindow.Open != null) return;   // our own write
-                Thread.Sleep(80);
+                if ((DateTime.UtcNow - Settings.SavedAt).TotalSeconds < 1.5) return;   // our own write (the tray menu)
                 _s = Settings.Load(); Strings.Use(_s.Language); _overlay.Apply(_s);
-            }));
+            });
+            var watcher = new FileSystemWatcher(RoamingDir, "settings.json") { EnableRaisingEvents = true, NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName };
+            FileSystemEventHandler changed = (_, __) => Ui.Post(reload.Ask);
             watcher.Changed += changed; watcher.Created += changed;
+            watcher.Renamed += (a, b) => changed(a, b);   // an editor that saves by replacing the file
 
-            var timer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromMilliseconds(100) };
-            timer.Tick += (_, __) => Tick();
+            var timer = new Ui.Timer(100, Tick);
             timer.Start();
-            new Thread(() => { quit.WaitOne(); app.Dispatcher.BeginInvoke(new Action(() => app.Shutdown())); }) { IsBackground = true }.Start();
-            new Thread(() => { while (true) { open.WaitOne(); app.Dispatcher.BeginInvoke(new Action(OpenSettings)); } }) { IsBackground = true }.Start();
+            new Thread(() => { quit.WaitOne(); Ui.Post(Win.Quit); }) { IsBackground = true }.Start();
+            new Thread(() => { while (true) { open.WaitOne(); Ui.Post(OpenSettings); } }) { IsBackground = true }.Start();
             if (args.Contains("--settings") || (firstRun && !args.Contains("--background"))) OpenSettings();
-            app.Run();
+            Win.Loop();
             _tray.Dispose();
             GC.KeepAlive(watcher);
             Log("ended");
@@ -163,12 +169,35 @@ namespace DockLyrics
             {
                 EventWaitHandle e;
                 AllowSetForegroundWindow(-1);   // the running copy may bring its settings window to the front
-                if (EventWaitHandle.TryOpenExisting("DockLyrics." + name, out e)) { e.Set(); e.Dispose(); }
+                if (EventWaitHandle.TryOpenExisting("DockLyrics." + name + Suffix, out e)) { e.Set(); e.Dispose(); }
             }
             catch { }
         }
 
-        static void OpenSettings() => SettingsWindow.ShowIt(_s, () => { _overlay.Apply(_s); if (SettingsWindow.Open == null) Tidy(); });
+        /// Starts the settings window's process (or brings its window forward, when it already runs).
+        static void OpenSettings()
+        {
+            try
+            {
+                var extra = (Look.LangArg != null ? " --lang \"" + Look.LangArg + "\"" : "") + (Look.ThemeArg != null ? " --theme \"" + Look.ThemeArg + "\"" : "");
+                AllowSetForegroundWindow(-1);
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ExePath, "--settings-window" + extra) { UseShellExecute = false })?.Dispose();
+                _settingsSeenAt = DateTime.UtcNow;   // the sample line shows at once, before the window's process says it is there
+            }
+            catch (Exception e) { Log("settings window not started: " + e.Message); }
+        }
+
+        static DateTime _settingsSeenAt;
+        /// The settings window is open (in its own process, which holds this name while it runs).
+        static bool SettingsOpen()
+        {
+            if (_tick % 5 == 0)
+            {
+                Mutex? m;
+                if (Mutex.TryOpenExisting(SettingsMain.MutexName, out m)) { m.Dispose(); _settingsSeenAt = DateTime.UtcNow; }
+            }
+            return (DateTime.UtcNow - _settingsSeenAt).TotalSeconds < 1.2;
+        }
 
         static async void Tick()
         {
@@ -188,7 +217,7 @@ namespace DockLyrics
 
             var line = Current();
             // The settings window is open and no song gives a line: a sample, so that a change can be seen.
-            if (line.Length == 0 && SettingsWindow.Open != null && _s.Show) line = "\u266A  " + T("This is how a line of the song looks");
+            if (line.Length == 0 && SettingsOpen() && _s.Show) line = "\u266A  " + T("This is how a line of the song looks");
             if (line.Length == 0 && !_overlay.Showing) _gap = null;
             else if (_tick % 4 == 0 || _gap == null)
             {
@@ -270,7 +299,7 @@ namespace DockLyrics
             SetProcessWorkingSetSize(new IntPtr(-1) /* this process */, new IntPtr(-1), new IntPtr(-1));
         }
 
-        static void MakeTray(System.Windows.Application app)
+        static void MakeTray()
         {
             Action<Action> set = change => { change(); _s.Save(); _overlay.Apply(_s); };
             _tray = new Tray();
@@ -283,7 +312,7 @@ namespace DockLyrics
                 new Tray.Item(null),
                 new Tray.Item(T("Start with Windows"), Autostart, () => SetAutostart(!Autostart())),
                 new Tray.Item(null),
-                new Tray.Item(T("Quit"), Click: () => app.Shutdown()),
+                new Tray.Item(T("Quit"), Click: Win.Quit),
             };
         }
 
@@ -294,6 +323,7 @@ namespace DockLyrics
 
         public static void SetAutostart(bool on)
         {
+            if (Testing) { Log("test copy: start with Windows left alone"); return; }
             using (var k = Registry.CurrentUser.CreateSubKey(RunKey))
             {
                 if (on) k.SetValue(RunName, "\"" + ExePath + "\" --background");

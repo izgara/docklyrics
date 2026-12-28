@@ -25,6 +25,8 @@ namespace DockLyrics
         readonly List<Action> _refresh = new List<Action>();
         readonly Brush _text, _dim, _card, _line, _accent, _accentText;
 
+        static SolidColorBrush B(Col c) => new SolidColorBrush(Color.FromArgb(c.A, c.R, c.G, c.B));
+
         public static void ShowIt(Settings s, Action changed)
         {
             if (Open == null)
@@ -45,14 +47,14 @@ namespace DockLyrics
             _look = s.WindowTheme == "dark"
                 ? new Look { Dark = true, Accent = Look.Current.Accent, Font = Look.Current.Font, TextScale = Look.Current.TextScale }
                 : Look.Current;
-            _text = new SolidColorBrush(_look.C("text")); _dim = new SolidColorBrush(_look.C("text_secondary"));
-            _card = new SolidColorBrush(_look.Opaque("card")); _line = new SolidColorBrush(_look.C("border"));
-            _accent = new SolidColorBrush(_look.Accent); _accentText = new SolidColorBrush(_look.C("accent_text"));
+            _text = B(_look.C("text")); _dim = B(_look.C("text_secondary"));
+            _card = B(_look.Opaque("card")); _line = B(_look.C("border"));
+            _accent = B(_look.Accent); _accentText = B(_look.C("accent_text"));
             Title = "DockLyrics";
             Width = 540; Height = Math.Min(900, SystemParameters.WorkArea.Height - 40);
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
             Loaded += (_, __) => WindowStartupLocation = WindowStartupLocation.Manual;
-            Background = new SolidColorBrush(_look.Opaque("window"));
+            Background = B(_look.Opaque("window"));
             FontFamily = new FontFamily(_look.Font + ", Segoe UI Variable Text, Segoe UI");
             FontSize = 13 * _look.TextScale;
             Foreground = _text;
@@ -71,7 +73,7 @@ namespace DockLyrics
             Action noteShown = () =>
             {
                 note.Visibility = _s.Background == "blur" ? Visibility.Visible : Visibility.Collapsed;
-                note.Text = Overlay.BlurAvailable ? T("Windows can only blur a rectangle with its own small corners, so Corners has no effect here.")
+                note.Text = Glass.Available ? T("Windows can only blur a rectangle with its own small corners, so Corners has no effect here.")
                     : T("Windows' transparency effects are off, so Blur shows as a tint without the blur.");
             };
             _refresh.Add(noteShown); noteShown();
@@ -253,7 +255,7 @@ namespace DockLyrics
             var box = Box(() => kind() == "custom" ? get() : "", v =>
             {
                 v = v.Trim(); if (v.Length > 0 && v[0] != '#') v = "#" + v;
-                Color parsed;
+                Col parsed;
                 if (v.Length == 7 && Look.TryParse(v, out parsed)) set(v.ToUpperInvariant());
             }, "#RRGGBB", 84);
             box.Margin = new Thickness(8, 0, 0, 0);
@@ -266,8 +268,8 @@ namespace DockLyrics
             {
                 var custom = kind() == "custom";
                 box.Visibility = swatch.Visibility = custom ? Visibility.Visible : Visibility.Collapsed;
-                Color c;
-                if (custom && Look.TryParse(get(), out c)) swatch.Background = new SolidColorBrush(c);
+                Col c;
+                if (custom && Look.TryParse(get(), out c)) swatch.Background = B(c);
             };
             _refresh.Add(paint); paint();
             var panel = new StackPanel { Orientation = Orientation.Horizontal };
