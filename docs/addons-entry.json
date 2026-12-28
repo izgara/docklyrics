@@ -1,17 +1,21 @@
 {
   "id": "docklyrics",
   "name": "DockLyrics",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "license": "MIT-0",
   "by": "community",
   "author": "izgara",
   "experimental": true,
   "source": "https://github.com/izgara/docklyrics",
   "files": {
-    "x64": { "url": "https://github.com/izgara/docklyrics/releases/download/v0.2.1/docklyrics-0.2.1-x64.zip", "sha256": "28b176e8de84021d3f456aefe1223dab25b72cbce4dff739059e1ef6c32ea70e", "size": 53528 }
+    "x64": {
+      "url": "https://github.com/izgara/docklyrics/releases/download/v0.3.0/docklyrics-0.3.0-x64.zip",
+      "sha256": "646d4301914ffbc323f996302ad0f43a04a4e80b1c479c46ff50eb776953a0c2",
+      "size": 60638
+    }
   },
   "uninstall": "--uninstall",
-  "icon": "https://github.com/izgara/docklyrics/releases/download/v0.2.1/docklyrics-256.png",
+  "icon": "https://github.com/izgara/docklyrics/releases/download/v0.3.0/docklyrics-256.png",
   "summary": "Synced lyrics in the Dock's empty space, for Spotify, TIDAL and Apple Music (needs rustyfiles' Dock)",
   "description": "The line being sung, shown in the gap between the Dock's middle and right island. It reads the song and its position from Windows' media session and looks synced lyrics up on LRCLIB (lrclib.net): only the song's artist, title, album and length are sent, and nothing else leaves the PC. Four themes (text only, a see-through pill like the islands, solid, accent) or your own background, colours, font and position. It follows rustyfiles' theme, accent, font, text size and language (English and Turkish; both the dark look and the language can be fixed in its settings). It hides with the Dock and while a program is full screen, and never takes a click. About 100 KB; it uses the .NET Framework that Windows already has.",
   "usage": "It needs rustyfiles' Dock in use: with the Windows taskbar nothing is shown. Install it, then Open it: the first time its settings open. Play a song in Spotify, TIDAL or Apple Music. Open again (or the tray icon) for the settings; Start with Windows is off until you turn it on. Settings are in %APPDATA%\\DockLyrics.",
